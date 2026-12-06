@@ -1,0 +1,18 @@
+QUADRAVOLT VALIDATION CHECKLIST - DO NOT SKIP
+
+This is a software candidate, not a hardware-verified release.
+
+1. Compile with ESP32 Arduino core plus ArduinoJson 7.x, ESP32Servo, Adafruit GFX, Adafruit SSD1306. Resolve compile errors before uploading.
+2. Upload the sketch, then upload the complete data/ folder to LittleFS. Confirm Serial says LittleFS mounted and shows AP address.
+3. Confirm all four slot sensors reach known state. If any is UNKNOWN, the entry/exit gates remain closed by failsafe design.
+4. Walk-in: entry IR -> OLED prompt -> WALK-IN button -> nearest slot displayed. Website/API must show Assigned to walk-in, reserved=false; the slot must not be reallocated.
+5. Reservation: create booking -> Reserved/yellow; scan token -> ReadyForEntry; only then entry gate may open. Expired/used/unknown token must not open gate.
+6. Park: assigned slot sensor confirms occupied -> visitor Parked; red LED blinks, green/yellow off. Clear sensor at exit -> Completed and fee is finalised.
+7. Free slot: green steady. Reservation or pending allocation: yellow steady. Occupied: red blinking. Unknown sensor: all three LEDs off.
+8. Admin: sign in, verify visitor list, live fee, gate/failsafe indicators, download CSV; open CSV and verify commas/quotes in names are preserved.
+9. Gate: verify `/api/status` entryServoAttached/exitServoAttached and commanded angles. If attached=true and angle changes but arm does not move, stop testing and have an adult check separate regulated 5V supply, common ground, signal pin, arm friction and servo condition with power disconnected. Never force the arm while powered.
+10. Repeat each scenario at least 10 times and record real outcomes.
+
+Servo interlocks in this firmware:
+- Entry opens only after a walk-in button allocation or valid reservation QR/token authorisation, and only when all four slot sensors are known and assigned slot is clear.
+- Exit opens only when exit IR detects a vehicle, all slot sensors are known, and at least one visitor record is Parked.

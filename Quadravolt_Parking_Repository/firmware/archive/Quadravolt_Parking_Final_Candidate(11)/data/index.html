@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quadravolt Parking | Visitor</title>
+<style>
+:root{--bg:#0b1220;--card:#142139;--line:#2b3d59;--text:#eef5ff;--muted:#a8b8d0;--blue:#78b7ff;--green:#39d6a0;--red:#ff7882;--gold:#ffd166}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#091321,#152944);color:var(--text);font:15px system-ui,Arial}
+header,main{max-width:1000px;margin:auto;padding:18px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-weight:900;letter-spacing:.08em}.sub,.muted{color:var(--muted)}.pill{border:1px solid var(--line);border-radius:30px;padding:7px 12px;font-size:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 12px 32px #0002}
+h1{font-size:clamp(25px,5vw,38px);margin:8px 0}h2{margin:0 0 12px;font-size:19px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.metric{background:#0d1a2d;border:1px solid var(--line);border-radius:13px;padding:14px}.metric small{display:block;color:var(--muted)}.value{font-size:25px;font-weight:850;margin-top:5px}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.slot{background:#0d1a2d;border:1px solid var(--line);border-radius:12px;padding:14px 6px;text-align:center}.slot b{display:block;font-size:22px}
+.available{color:var(--green)}.occupied{color:var(--red)}.reserved{color:var(--gold)}.unknown{color:var(--gold)}
+label{display:block;color:var(--muted);font-size:13px;margin:9px 0}input,select{display:block;width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0a1728;color:var(--text);font:inherit;margin-top:5px}
+button{padding:12px 16px;border:0;border-radius:10px;background:var(--blue);color:#071525;font-weight:800;cursor:pointer;margin:5px 5px 0 0}.secondary{background:#2b405f;color:white}
+.notice{padding:12px;border-radius:11px;background:#23344e;color:#dbeaff;margin:12px 0}.alert{padding:12px;border-radius:11px;background:#4b222b;color:#ffdfe2;margin:12px 0}.good{padding:12px;border-radius:11px;background:#123e34;color:#cffff0;margin:12px 0}
+.hidden{display:none!important}.statusline{min-height:24px;color:var(--gold)}.qrbox{background:white;color:#111;border-radius:12px;padding:12px;min-height:90px;overflow-wrap:anywhere}
+.map{width:100%;background:#e8eef6;border-radius:12px}.maplabel{font:bold 13px system-ui;fill:#24344a}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:9px;border-bottom:1px solid var(--line);font-size:13px}
+@media(max-width:560px){.slots{grid-template-columns:repeat(2,1fr)}header{align-items:flex-start}.card{padding:15px}}
+</style></head><body>
+<header><div><div class="brand">QUADRAVOLT PARKING</div><div class="sub">Visitor parking companion · Local ESP32 network</div></div><span class="pill" id="connection">Connecting to ESP32…</span></header>
+<main>
+<section class="card"><div class="sub">LIVE PARKING MAP</div><h1>Know your space. Park with confidence.</h1>
+<div class="slots" id="slots"><div class="slot">Loading…</div></div><p class="muted" id="counts">Reading sensor status…</p></section>
+
+<section class="card"><h2>Reserve your parking</h2><p class="muted">Reservations are allocated by the ESP32. Your slot is held for 2 minutes.</p>
+<form id="booking"><div class="grid">
+<label>Full name<input id="name" maxlength="50" required></label>
+<label>Mobile number<input id="phone" maxlength="16" inputmode="tel" required></label>
+<label>Vehicle registration<input id="vehicle" maxlength="20" required placeholder="TN 00 AB 0000"></label>
+<label>Vehicle type<select id="vehicleType"><option>Car</option><option>Bike</option><option>Other</option></select></label>
+</div><button type="submit">Reserve my slot</button></form><p id="bookingStatus" class="statusline" aria-live="polite"></p></section>
+
+<section class="card hidden" id="passCard"><div class="sub">YOUR LIVE PARKING PASS</div><h2 id="visitorName">Visitor</h2>
+<div class="grid">
+<div class="metric"><small>RESERVATION ID</small><div class="value" id="passId">—</div></div>
+<div class="metric"><small>ALLOCATED SLOT</small><div class="value" id="passSlot">—</div></div>
+<div class="metric"><small>PARKING STATUS</small><div class="value" id="passStatus">—</div></div>
+<div class="metric"><small>LIVE PARKING FEE</small><div class="value" id="passFee">₹0</div></div>
+<div class="metric"><small>ELAPSED BILLING</small><div class="value" id="passDuration">0 min</div></div>
+<div class="metric"><small>VEHICLE</small><div class="value" id="passVehicle">—</div></div>
+</div>
+<div id="passAlert" class="notice">Your reservation is held for 2 minutes. Present the QR at the entrance scanner.</div>
+<div class="grid"><div><h2>Your reservation QR token</h2><div class="qrbox"><div id="qrImage" style="display:flex;justify-content:center;align-items:center;min-height:190px;color:#111">QR code will appear after reservation.</div><div id="qrText" style="color:#111;text-align:center;overflow-wrap:anywhere;margin-top:8px"></div><button type="button" id="downloadQR" class="secondary">Download QR image</button></div><p class="muted">This token is linked to your record on the ESP32. Do not share it publicly.</p></div>
+<div><h2>Find your allocated slot</h2><svg class="map" viewBox="0 0 600 350" role="img" aria-label="Schematic route to assigned parking slot">
+<rect x="10" y="10" width="580" height="330" rx="14" fill="#e8eef6" stroke="#aab8ca"/><rect x="28" y="135" width="544" height="82" rx="8" fill="#cbd5e1"/><path d="M40 176H560" stroke="white" stroke-width="3" stroke-dasharray="12 10"/><text x="300" y="125" text-anchor="middle" class="maplabel">DRIVING AISLE</text><g id="mapSlots"></g><path id="route" d="" fill="none" stroke="#1769d2" stroke-width="7" stroke-dasharray="10 8" stroke-linecap="round"/><circle cx="300" cy="292" r="10" fill="#1769d2"/><text x="300" y="322" text-anchor="middle" class="maplabel">ENTRANCE</text></svg><p id="directions" class="notice">Your route appears after reservation.</p></div></div>
+<h2>Parking notifications</h2><div id="notifications" class="notice" aria-live="polite">Reservation updates will appear here.</div>
+</section>
+</main>
+<script src="/qrcode.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),names=["P1","P2","P3","P4"];let myPass=null,lastStatus="";
+async function api(path,opts={}){const r=await fetch(path,{...opts,headers:{"Content-Type":"application/json",...(opts.headers||{})}});let d={};try{d=await r.json()}catch{}if(!r.ok||d.success===false)throw Error(d.message||"Request failed");return d}
+function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function refresh(){
+ try{const d=await api("/api/status");$("connection").textContent="ESP32 connected";
+ $("slots").innerHTML="";d.slots.forEach(s=>{let c=s.status==="Unknown"?"unknown":s.occupied?"occupied":s.reserved?"reserved":"available";let e=document.createElement("div");e.className="slot";e.innerHTML=`<b>${esc(s.name)}</b><span class="${c}">${esc(s.status)}</span>`;$("slots").append(e)});
+ $("counts").textContent=`${d.available} available · ${d.occupied} occupied · ${d.reserved} reserved · ${d.unknown||0} sensor unknown · Entry gate ${d.entryGate}`;
+ if(myPass)await refreshPass();
+ }catch(e){$("connection").textContent="ESP32 offline";$("counts").textContent="Cannot reach ESP32: "+e.message}
+}
+async function refreshPass(){
+ try{const v=await api("/api/visitor?id="+encodeURIComponent(myPass.id));myPass={...myPass,...v};
+ $("visitorName").textContent=myPass.name||"Visitor";$("passId").textContent=myPass.id;$("passSlot").textContent=myPass.slot;$("passStatus").textContent=myPass.status;
+ $("passFee").textContent="₹"+(v.liveFeeRupees??0);$("passDuration").textContent=(v.liveMinutes??0)+" min";
+ $("passVehicle").textContent=(v.vehicleType||"Vehicle")+" · "+(v.vehicle||"");
+ let msg="";if(v.status==="Reserved")msg="Reservation confirmed. Present your QR at the entrance within the 2-minute hold period.";
+ else if(v.status==="ReadyForEntry")msg="QR verified. Entry authorised. Proceed to "+v.slot+".";
+ else if(v.status==="Parked")msg="Parking confirmed at "+v.slot+". Billing is running at ₹10 per started minute.";
+ else if(v.status==="Completed")msg="Parking completed. Final fee: ₹"+(v.liveFeeRupees??0)+". Thank you.";
+ else if(v.status==="ArrivedWaiting")msg="Your allocated slot is not currently clear. Your reservation is protected; please wait for assistance.";
+ else if(v.status==="Expired"||v.status==="ExpiredAfterRestart")msg="Reservation expired. Please make a new reservation.";
+ else msg="Current system status: "+v.status;
+ $("passAlert").textContent=msg;$("notifications").textContent=msg;
+ if(v.status!==lastStatus){lastStatus=v.status}
+ }catch(e){$("notifications").textContent="Live pass update unavailable: "+e.message}
+}
+$("booking").onsubmit=async e=>{e.preventDefault();$("bookingStatus").textContent="Requesting an available slot from ESP32…";
+ try{const d=await api("/api/reserve",{method:"POST",body:JSON.stringify({name:$("name").value.trim(),phone:$("phone").value.trim(),vehicle:$("vehicle").value.trim().toUpperCase(),vehicleType:$("vehicleType").value})});
+ myPass=d;$("passCard").classList.remove("hidden");
+ $("qrText").textContent="Reservation token: "+d.token;
+ const qrSvg=QuadravoltQR.makeSVG(d.token,6); $("qrImage").innerHTML=qrSvg;
+ $("downloadQR").onclick=()=>{const blob=new Blob([qrSvg],{type:"image/svg+xml"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="Quadravolt_Reservation_"+d.id+".svg";a.click();URL.revokeObjectURL(url);};
+ drawMap(d.slot);$("bookingStatus").textContent="Reservation created. Your pass is shown below.";$("booking").reset();await refreshPass();$("passCard").scrollIntoView({behavior:"smooth"});
+ }catch(err){$("bookingStatus").textContent=err.message}
+};
+function drawMap(slot){const coords={P1:[145,72],P2:[455,72],P3:[145,278],P4:[455,278]};$("mapSlots").innerHTML="";names.forEach(n=>{const [x,y]=coords[n],g=document.createElementNS("http://www.w3.org/2000/svg","g"),r=document.createElementNS("http://www.w3.org/2000/svg","rect"),t=document.createElementNS("http://www.w3.org/2000/svg","text");r.setAttribute("x",x-55);r.setAttribute("y",y-25);r.setAttribute("width",110);r.setAttribute("height",50);r.setAttribute("rx",7);r.setAttribute("fill",n===slot?"#a8e6c9":"#f8fafc");r.setAttribute("stroke",n===slot?"#087b4d":"#64748b");r.setAttribute("stroke-width",n===slot?4:2);t.setAttribute("x",x);t.setAttribute("y",y+5);t.setAttribute("text-anchor","middle");t.setAttribute("class","maplabel");t.textContent=n;g.append(r,t);$("mapSlots").append(g)});
+const paths={P1:"M300 292 L300 230 L145 230 L145 98",P2:"M300 292 L300 230 L455 230 L455 98",P3:"M300 292 L300 230 L145 230 L145 252",P4:"M300 292 L300 230 L455 230 L455 252"};$("route").setAttribute("d",paths[slot]||"");$("directions").textContent=`Entrance → aisle → ${slot}. Schematic route; align with your physical model.`}
+$("passCard").classList.toggle("hidden",!new URLSearchParams(location.search).has("id"));
+const idFromUrl=new URLSearchParams(location.search).get("id");if(idFromUrl){myPass={id:idFromUrl};$("passCard").classList.remove("hidden")}
+refresh();setInterval(refresh,1500);
+</script></body></html>

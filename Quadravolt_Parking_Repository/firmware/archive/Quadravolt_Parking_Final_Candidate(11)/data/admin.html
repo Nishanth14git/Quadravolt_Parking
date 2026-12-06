@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quadravolt Admin</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:20px;max-width:1200px;margin:auto;background:#0a1424;color:#edf4ff;font:14px system-ui,Arial}
+h1{margin:0 0 5px}.muted{color:#a8b7cf}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+.card{background:#142139;border:1px solid #2b3d59;border-radius:15px;padding:16px;margin:12px 0}.num{font-size:28px;font-weight:900}
+button{background:#78b7ff;color:#071525;border:0;border-radius:9px;padding:10px 14px;font-weight:800;cursor:pointer;margin:4px}button.secondary{background:#2b405f;color:#fff}
+table{width:100%;border-collapse:collapse;min-width:800px}td,th{text-align:left;padding:10px;border-bottom:1px solid #2b3d59}th{color:#a8b7cf;font-size:12px;text-transform:uppercase}
+.scroll{overflow:auto}.health{padding:10px;background:#0c1a2e;border-radius:10px}.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.slot{background:#0c1a2e;border:1px solid #2b3d59;border-radius:11px;padding:13px;text-align:center}.slot b{display:block;font-size:20px}
+@media(max-width:650px){.grid{grid-template-columns:repeat(2,1fr)}.slots{grid-template-columns:repeat(2,1fr)}body{padding:12px}}
+</style></head><body>
+<h1>QUADRAVOLT <span style="color:#55d6a3">ADMIN</span></h1><p class="muted">Live operations · visitor activity · automatic billing · local ESP32</p>
+<div class="grid"><div class="card"><div class="muted">AVAILABLE</div><div class="num" id="available">—</div></div><div class="card"><div class="muted">OCCUPIED</div><div class="num" id="occupied">—</div></div><div class="card"><div class="muted">RESERVED</div><div class="num" id="reserved">—</div></div><div class="card"><div class="muted">UNKNOWN SENSORS</div><div class="num" id="unknown">—</div></div></div>
+<div class="card"><div class="health" id="health">Admin sign-in required</div>
+<label>Admin username <input id="adminUser" value="admin" autocomplete="username"></label>
+<label>Admin password <input id="adminPass" type="password" autocomplete="current-password"></label>
+<button onclick="loginAdmin()">Sign in</button><button class="secondary" onclick="refreshAll()">Refresh now</button>
+<button class="secondary" onclick="downloadCSV()">Download visitor CSV</button></div>
+<div class="card"><h2>Live slot status</h2><div id="slots" class="slots"></div></div>
+<div class="card"><h2>Visitor records and fee ledger</h2><p class="muted">Rate: ₹10 per started minute. Billing starts when the assigned slot sensor confirms PARKED and ends when that slot sensor clears.</p><div class="scroll"><table><thead><tr><th>Reservation</th><th>Name</th><th>Vehicle</th><th>Slot</th><th>Type</th><th>Status</th><th>Duration</th><th>Live/final fee</th></tr></thead><tbody id="rows"><tr><td colspan="8">Loading…</td></tr></tbody></table></div></div>
+<div class="card"><h2>Recent activity</h2><div id="activity" class="muted">Waiting for records…</div></div>
+<script>
+const $=id=>document.getElementById(id);let adminAuth="";
+function loginAdmin(){adminAuth="Basic "+btoa($("adminUser").value+":"+$("adminPass").value);refreshAll()}
+function downloadCSV(){if(!adminAuth){$("health").textContent="Sign in first to export CSV.";return}fetch("/api/admin/export.csv",{headers:{Authorization:adminAuth}}).then(async r=>{if(!r.ok)throw Error("CSV export failed: "+r.status);const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="quadravolt_visitors.csv";a.click();URL.revokeObjectURL(url)}).catch(e=>$("health").textContent=e.message)}
+function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function getJSON(url){const r=await fetch(url,{headers:adminAuth?{Authorization:adminAuth}:{}});if(r.status===401)throw Error("Admin login required. Enter credentials and sign in.");const d=await r.json();if(!r.ok||d.success===false)throw Error(d.message||"Request failed");return d}
+async function refreshAll(){try{if(!adminAuth){$("health").textContent="Enter admin credentials and sign in.";return}const s=await getJSON("/api/status"),d=await getJSON("/api/admin/visitors");
+["available","occupied","reserved","unknown"].forEach(k=>$(k).textContent=s[k]??0);
+$("slots").innerHTML=s.slots.map(x=>`<div class="slot"><b>${esc(x.name)}</b>${esc(x.status)}</div>`).join("");
+$("rows").innerHTML=d.visitors.map(v=>`<tr><td>${esc(v.id)}</td><td>${esc(v.name)}</td><td>${esc(v.vehicle)}</td><td>${esc(v.slot)}</td><td>${esc(v.kind)}</td><td>${esc(v.status)}</td><td>${v.liveMinutes??v.billableMinutes??0} min</td><td>₹${v.liveFeeRupees??v.feeRupees??0}</td></tr>`).join("")||'<tr><td colspan="8">No visitor records yet</td></tr>';
+const events=d.visitors.slice().reverse().slice(0,10).map(v=>`${esc(v.id)} · ${esc(v.name)} · ${esc(v.slot)} · ${esc(v.status)} · ₹${v.liveFeeRupees??v.feeRupees??0}`).join("<br>");
+$("activity").innerHTML=events||"No activity recorded yet.";
+$("health").textContent=`ESP32 connected · Entry gate ${s.entryGate} · Exit gate ${s.exitGate} · Failsafe ${s.failsafe?"ACTIVE":"clear"} · Updated ${new Date().toLocaleTimeString()}`;
+}catch(e){$("health").textContent=e.message}}
+refreshAll();setInterval(refreshAll,2000);
+</script></body></html>

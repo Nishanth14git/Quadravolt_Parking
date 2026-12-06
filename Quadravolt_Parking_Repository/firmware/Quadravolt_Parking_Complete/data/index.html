@@ -1,0 +1,78 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quadravolt Parking</title><link rel="stylesheet" href="/style.css"></head><body>
+<header><h1>QUADRAVOLT PARKING</h1><div class="muted" id="conn">Connecting…</div></header><main>
+<div id="warn" class="notice bad hidden" role="alert"></div>
+<section class="card"><h2>Live parking map</h2><svg id="map" viewBox="0 0 560 330" role="img" aria-label="Parking lot map"></svg><p class="muted" id="counts"></p></section>
+<section class="card"><h2>Reserve a slot</h2><form id="form">
+<label>Name<input id="name" maxlength="40" required></label>
+<label>Mobile number<input id="phone" maxlength="16" inputmode="tel" required></label>
+<label>Vehicle registration<input id="vehicle" maxlength="16" required placeholder="TN 00 AB 0000"></label>
+<label>Vehicle type<select id="vehicleType"><option>Car</option><option>Bike</option><option>Other</option></select></label>
+<button>Reserve my slot</button></form><p id="formMsg" aria-live="polite"></p></section>
+<section class="card hidden" id="pass"><h2>Your parking pass</h2><div id="note" class="notice" aria-live="polite"></div>
+<div class="grid">
+<div class="metric"><small>ID</small><b id="pid"></b></div><div class="metric"><small>SLOT</small><b id="pslot"></b></div>
+<div class="metric"><small>STATUS</small><b id="pstate" style="font-size:14px"></b></div><div class="metric"><small>TIME</small><b id="pmin"></b></div>
+<div class="metric"><small>FEE (₹10 per started minute)</small><b id="pfee"></b></div></div>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-top:10px">
+<div class="qr"><div id="qr"></div><button type="button" id="save">Download QR</button></div>
+<div class="metric"><small>BACKUP PIN (if QR does not scan)</small><div class="pin" id="pin"></div></div></div></section>
+</main><script src="/app.js"></script><script src="/qrcode.min.js"></script><script>
+let token = "", svg = "", shownQr = "";
+try { token = localStorage.getItem("qvToken") || ""; } catch (e) {}
+
+const NOTES = {RESERVATION_PENDING: v => `Show the QR or PIN at the entrance. ${v.secondsLeft}s left.`,
+  READY_FOR_ENTRY: v => `Pass accepted. Go to ${v.slot}.`, ENTERING: v => `Gate open. Park at ${v.slot}.`,
+  PARKED: v => `Parked at ${v.slot}. Billing is running.`, COMPLETED: v => `Done. Pay ₹${v.fee}. Drive to the exit.`,
+  EXPIRED: () => "Booking expired. Please book again.", REJECTED: () => "Booking rejected."};
+
+function showQr() {
+  if (shownQr === token) return;
+  try { svg = QuadravoltQR.makeSVG(token, 6); $("qr").innerHTML = svg; shownQr = token; }
+  catch (e) { $("qr").textContent = "QR could not be drawn. Use the backup PIN."; }
+}
+function showPass(v) {
+  $("pass").classList.remove("hidden");
+  $("pid").textContent = v.id; $("pslot").textContent = v.slot; $("pstate").textContent = v.state;
+  $("pmin").textContent = v.minutes + " min"; $("pfee").textContent = "₹" + v.fee; $("pin").textContent = v.pin;
+  const n = $("note");
+  if (v.wrongSlot) { n.textContent = `⚠ WRONG SLOT: you are in ${v.wrongSlot}. Move to ${v.slot}.`; n.className = "notice bad"; }
+  else { n.textContent = NOTES[v.state](v); n.className = "notice " + (v.state === "EXPIRED" ? "bad" : "ok"); }
+  showQr();
+}
+async function refresh() {
+  try {
+    let mine = null;
+    if (token) {
+      try { const v = await api("/api/visitor?token=" + token); showPass(v); if (!["COMPLETED", "EXPIRED"].includes(v.state)) mine = v.slot; }
+      catch (e) { if (e.code === 404) { token = ""; $("pass").classList.add("hidden"); } else throw e; }
+    }
+    const s = await api("/api/status");
+    drawMap(s, mine);
+    $("conn").textContent = "ESP32 connected";
+    $("counts").textContent = `Free ${s.free} · Occupied ${s.occupied} · Reserved ${s.reserved} · Walk-in ${s.walkin} · Fault ${s.fault} · Entry gate ${s.entryGate}`;
+    const bad = s.slots.filter(x => x.wrong).map(x => x.name);
+    $("warn").textContent = bad.length ? "⚠ Wrong parking detected at " + bad.join(", ") : s.fault ? "⚠ Sensor fault. Entry is closed." : "";
+    $("warn").classList.toggle("hidden", !$("warn").textContent);
+  } catch (e) { $("conn").textContent = "ESP32 offline: " + e.message; }
+}
+async function loop() { await refresh(); setTimeout(loop, 1200); }
+$("form").onsubmit = async ev => {
+  ev.preventDefault();
+  $("formMsg").textContent = "Booking…";
+  try {
+    const v = await post("/api/reserve", {name: $("name").value, phone: $("phone").value, vehicle: $("vehicle").value, vehicleType: $("vehicleType").value});
+    token = v.token;
+    try { localStorage.setItem("qvToken", token); } catch (e) {}
+    $("formMsg").textContent = "Booked."; $("form").reset(); showPass(v);
+    $("pass").scrollIntoView({behavior: "smooth"});
+  } catch (e) { $("formMsg").textContent = e.message; }
+};
+$("save").onclick = () => {
+  if (!svg) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([svg], {type: "image/svg+xml"}));
+  a.download = "quadravolt_pass.svg"; a.click();
+};
+loop();
+</script></body></html>

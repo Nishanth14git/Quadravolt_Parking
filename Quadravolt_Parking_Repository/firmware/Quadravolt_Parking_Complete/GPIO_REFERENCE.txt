@@ -1,0 +1,21 @@
+QUADRAVOLT GPIO QUICK REFERENCE
+P1 IR OUT -> GPIO34
+P2 IR OUT -> GPIO35
+P3 IR OUT -> GPIO27
+P4 IR OUT -> GPIO14
+Entry IR OUT -> GPIO32
+Exit IR OUT -> GPIO33
+Walk-in pushbutton -> GPIO4 and GND (INPUT_PULLUP)
+Entry servo signal -> GPIO25
+Exit servo signal -> GPIO26
+74HC595 DATA -> GPIO23
+74HC595 CLOCK -> GPIO18
+74HC595 LATCH -> GPIO19
+Buzzer transistor-driver input -> GPIO13 through 1k resistor
+OLED SDA -> GPIO21
+OLED SCL -> GPIO22
+
+Every module ground must share a common reference with ESP32 where the circuit requires it.
+Do not apply 5V logic to ESP32 GPIO. Verify sensor OUT levels are <=3.3V.
+Servos need a separate regulated supply suitable for their current demand; join supply GND to ESP32 GND.
+Do not connect the 18650 cells directly to ESP32 3V3. Measure regulator outputs before connecting.

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quadravolt | Admin</title>
+<style>
+:root{font-family:Inter,system-ui,Arial;color:#eaf0ff;background:#0b1220}*{box-sizing:border-box}
+body{margin:0;padding:22px;max-width:1100px;margin:auto}h1{margin:0 0 5px;font-size:26px}
+.sub{color:#9eabc5;margin-bottom:20px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.card{background:#151f33;border:1px solid #26344f;border-radius:15px;padding:16px}
+.num{font-size:28px;font-weight:800}.muted{color:#a8b5cc;font-size:13px}
+button{background:#55d6a3;color:#071b16;border:0;border-radius:9px;padding:10px 14px;font-weight:700;cursor:pointer;margin:4px 5px 4px 0}
+button.secondary{background:#263b5c;color:#fff}input{padding:10px;border-radius:8px;border:1px solid #3b4c69;background:#0d1728;color:white;margin:4px}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}td,th{text-align:left;padding:10px;border-bottom:1px solid #2a3852}
+.status{padding:4px 8px;border-radius:20px;background:#263b5c}.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:15px 0}
+@media(max-width:650px){.grid{grid-template-columns:repeat(2,1fr)}body{padding:14px}table{display:block;overflow:auto}}
+</style></head><body>
+<h1>QUADRAVOLT <span style="color:#55d6a3">ADMIN</span></h1><div class="sub">Local parking operations · ESP32 offline dashboard</div>
+<div class="grid">
+<div class="card"><div class="muted">AVAILABLE</div><div class="num" id="available">—</div></div>
+<div class="card"><div class="muted">OCCUPIED</div><div class="num" id="occupied">—</div></div>
+<div class="card"><div class="muted">RESERVED</div><div class="num" id="reserved">—</div></div>
+<div class="card"><div class="muted">TOTAL SLOTS</div><div class="num" id="total">4</div></div>
+</div>
+<div class="toolbar"><button onclick="refreshAll()">Refresh</button><button class="secondary" onclick="location.href='/api/admin/export.csv'">Export CSV</button><span class="muted" id="health">Connecting…</span></div>
+<div class="card"><h3>Visitor records</h3><div class="muted">Admin browser authentication is requested by the ESP32 when records are accessed.</div>
+<div style="overflow:auto"><table><thead><tr><th>ID</th><th>Name</th><th>Vehicle</th><th>Slot</th><th>Type</th><th>Status</th><th>Duration</th><th>Fee</th></tr></thead><tbody id="rows"><tr><td colspan="8">Loading…</td></tr></tbody></table></div></div>
+<div class="card" style="margin-top:14px"><h3>Parking session controls</h3>
+<p class="muted">Use only after the visitor has physically entered and the assigned slot is confirmed. These controls do not open gates.</p>
+<input id="visitorId" placeholder="Visitor ID (e.g. WALK-001)">
+<button onclick="sessionAction('start-parking')">Start parking timer</button>
+<button class="secondary" onclick="sessionAction('complete-parking')">Complete & calculate fee</button>
+<div id="actionMsg" class="muted"></div></div>
+<script>
+async function getJSON(url,opts={}){const r=await fetch(url,opts);if(r.status===401)throw Error('Admin login required');const j=await r.json();if(!r.ok||j.success===false)throw Error(j.message||'Request failed');return j}
+async function refreshAll(){try{const s=await getJSON('/api/status');for(const k of ['available','occupied','reserved','total'])document.getElementById(k).textContent=s[k];
+const d=await getJSON('/api/admin/visitors');document.getElementById('rows').innerHTML=d.visitors.map(v=>`<tr><td>${esc(v.id)}</td><td>${esc(v.name)}</td><td>${esc(v.vehicle)}</td><td>${esc(v.slot)}</td><td>${esc(v.kind)}</td><td><span class="status">${esc(v.status)}</span></td><td>${v.billableMinutes||0} min</td><td>₹${v.feeRupees||0}</td></tr>`).join('')||'<tr><td colspan="8">No records yet</td></tr>';
+document.getElementById('health').textContent='ESP32 connected · updated '+new Date().toLocaleTimeString()}catch(e){document.getElementById('health').textContent=e.message}}
+function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function sessionAction(action){const id=document.getElementById('visitorId').value.trim();if(!id)return alert('Enter visitor ID');try{const d=await getJSON('/api/admin/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});document.getElementById('actionMsg').textContent=d.message||`Completed. Fee: ₹${d.feeRupees??0}`;refreshAll()}catch(e){document.getElementById('actionMsg').textContent=e.message}}
+refreshAll();setInterval(refreshAll,2000);
+</script></body></html>

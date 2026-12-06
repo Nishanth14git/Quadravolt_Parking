@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quadravolt Entry Scanner</title><link rel="stylesheet" href="/style.css"></head><body>
+<main style="max-width:600px"><h1>ENTRY SCANNER</h1><div id="result" class="notice" aria-live="assertive">Ready.</div>
+<section class="card"><h2>1. Photo of the QR</h2><label>Take or choose a photo<input type="file" id="photo" accept="image/*" capture="environment"></label>
+<button id="live" class="hidden">Start live camera</button><video id="video" playsinline muted class="hidden" style="width:100%"></video></section>
+<section class="card"><h2>2. Backup: PIN code</h2><label>6-digit PIN<input id="pin" inputmode="numeric" maxlength="6" autocomplete="off"></label><button id="pinBtn">Check PIN</button></section>
+<section class="card"><h2>3. Backup: token text</h2><label>32-character token<input id="token" maxlength="32" autocomplete="off"></label><button id="tokenBtn">Check token</button></section>
+</main><script src="/app.js"></script><script src="/jsqr.js"></script><script>
+let busy = false;
+function say(text, kind = "") { $("result").textContent = text; $("result").className = "notice " + kind; }
+async function send(path, data) {
+  if (busy) return;
+  busy = true; say("Checking…");
+  try { const d = await post(path, data); say("✅ " + d.message, "ok"); $("pin").value = ""; $("token").value = ""; }
+  catch (e) { say("❌ " + e.message, "bad"); }
+  busy = false;
+}
+const canvas = document.createElement("canvas");
+function decode(source, w, h) {
+  const k = Math.min(1, 1000 / Math.max(w, h));
+  canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
+  const c = canvas.getContext("2d", {willReadFrequently: true});
+  c.fillStyle = "#fff"; c.fillRect(0, 0, canvas.width, canvas.height);
+  c.drawImage(source, 0, 0, canvas.width, canvas.height);
+  const img = c.getImageData(0, 0, canvas.width, canvas.height);
+  const found = typeof jsQR === "function" && jsQR(img.data, img.width, img.height);
+  return found ? found.data.trim() : "";
+}
+$("photo").onchange = () => {
+  const file = $("photo").files[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const t = decode(img, img.width, img.height);
+    if (t) send("/api/verify-qr", {token: t}); else say("❌ QR not readable. Try again or use the PIN.", "bad");
+    $("photo").value = "";
+  };
+  img.onerror = () => say("❌ Could not open that image. Use the PIN.", "bad");
+  img.src = URL.createObjectURL(file);
+};
+// Browsers allow a live camera only on HTTPS/localhost, so it is hidden on plain http.
+if (window.isSecureContext && navigator.mediaDevices) $("live").classList.remove("hidden");
+$("live").onclick = async () => {
+  try {
+    const v = $("video");
+    v.srcObject = await navigator.mediaDevices.getUserMedia({video: {facingMode: "environment"}});
+    v.classList.remove("hidden"); await v.play();
+    const tick = () => {
+      const t = v.videoWidth ? decode(v, v.videoWidth, v.videoHeight) : "";
+      if (!t) return setTimeout(tick, 300);
+      v.srcObject.getTracks().forEach(x => x.stop()); v.classList.add("hidden");
+      send("/api/verify-qr", {token: t});
+    };
+    tick();
+  } catch (e) { say("❌ Camera error. Use photo or PIN.", "bad"); }
+};
+$("pinBtn").onclick = () => send("/api/verify-pin", {pin: $("pin").value});
+$("tokenBtn").onclick = () => send("/api/verify-qr", {token: $("token").value});
+</script></body></html>

@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quadravolt QR Scanner</title>
+<style>body{margin:0;padding:20px;background:#0b1424;color:#edf4ff;font:15px system-ui}.box{max-width:620px;margin:25px auto;background:#142139;border:1px solid #2b3d59;border-radius:17px;padding:20px}button,input{font:inherit;padding:12px;border-radius:9px;margin:6px 0}input{width:100%;box-sizing:border-box;background:#0b192c;color:white;border:1px solid #456}button{background:#78b7ff;border:0;font-weight:800}video{width:100%;border-radius:12px;background:#000}#result{white-space:pre-wrap;color:#ffd166}</style></head><body><div class="box"><h1>QUADRAVOLT · ENTRY SCANNER</h1><p>Scan a reservation QR using the device camera, or paste its token below. The ESP32 verifies the token before authorising entry.</p>
+<video id="video" playsinline class="hidden"></video><button id="start">Start camera scanner</button><label>Reservation token<input id="token" autocomplete="off" placeholder="32-character reservation token"></label><button id="verify">Verify reservation</button><p id="result" aria-live="polite"></p></div>
+<script>
+const $=id=>document.getElementById(id);const q=new URLSearchParams(location.search);$("token").value=q.get("token")||"";
+let stream=null,detector=null,scanTimer=null;
+$("start").onclick=async()=>{try{if(!("BarcodeDetector" in window))throw Error("This browser does not support built-in QR camera scanning. Paste the reservation token instead.");
+detector=new BarcodeDetector({formats:["qr_code"]});stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});$("video").srcObject=stream;$("video").classList.remove("hidden");await $("video").play();
+scanTimer=setInterval(async()=>{try{const codes=await detector.detect($("video"));if(codes.length){const raw=codes[0].rawValue;let token=raw;try{const u=new URL(raw);token=new URLSearchParams(u.search).get("token")||raw}catch{}$("token").value=token;clearInterval(scanTimer);$("result").textContent="QR captured. Verifying…";verify()}}catch{}},400);
+}catch(e){$("result").textContent=e.message}};
+async function verify(){let token=$("token").value.trim();try{const u=new URL(token);token=new URLSearchParams(u.search).get("token")||token}catch{};$("token").value=token;if(!token){$("result").textContent="No token provided.";return}
+try{const r=await fetch("/api/verify-qr",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token})});const d=await r.json();$("result").textContent=[d.message||"Verification response",d.id?"Reservation: "+d.id:"",d.slot?"Assigned slot: "+d.slot:"",d.authorised?"ENTRY AUTHORISED":""].filter(Boolean).join("\n")}catch(e){$("result").textContent="Could not contact ESP32: "+e.message}}
+$("verify").onclick=verify;
+</script></body></html>

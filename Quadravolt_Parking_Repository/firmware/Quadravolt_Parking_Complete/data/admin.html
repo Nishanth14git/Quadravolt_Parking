@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quadravolt Admin</title><link rel="stylesheet" href="/style.css"></head><body>
+<header><h1>QUADRAVOLT ADMIN</h1><div class="muted" id="health">Sign in to see data.</div></header><main>
+<form class="card" id="login"><label>Username<input id="user" value="admin" autocomplete="username"></label><label>Password<input id="pass" type="password" autocomplete="current-password"></label><button>Sign in</button></form>
+<div id="dash" class="hidden"><div id="warn" class="notice bad hidden" role="alert"></div>
+<div class="grid" id="metrics"></div>
+<section class="card"><h2>Live map</h2><svg id="map" viewBox="0 0 560 330" role="img" aria-label="Parking lot map"></svg></section>
+<section class="card"><h2>Controls</h2><button data-a="silence">Silence alarm</button><button data-a="walkin">Walk-in (backup)</button><button data-a="openExit">Open exit by hand</button><button data-a="resetGates">Reset gate fault</button><button data-a="clear">Clear old history</button>
+<button data-d="export.csv">Visitors CSV</button><button data-d="events.tsv">Full event log</button><p id="actMsg" aria-live="polite"></p></section>
+<section class="card"><h2>Visitors and fees</h2><div class="scroll"><table><thead><tr><th>ID<th>Name<th>Phone<th>Vehicle<th>Slot<th>Type<th>State<th>Wrong park<th>Min<th>Fee</tr></thead><tbody id="rows"></tbody></table></div></section>
+<section class="card"><h2>Activity log (newest first)</h2><div class="scroll"><table><thead><tr><th>Time<th>Event<th>Detail</tr></thead><tbody id="log"></tbody></table></div></section></div>
+</main><script src="/app.js"></script><script>
+let auth = "", timer;
+const head = () => ({Authorization: auth});
+async function refresh() {
+  clearTimeout(timer);
+  try {
+    const d = await api("/api/admin/data", {headers: head()}), s = d.status;
+    $("dash").classList.remove("hidden"); $("login").classList.add("hidden");
+    drawMap(s);
+    $("health").textContent = `Mode ${s.mode} · Entry ${s.entryGate} · Exit ${s.exitGate} · Servo attach ${d.entryServo ? "OK" : "FAIL"}/${d.exitServo ? "OK" : "FAIL"}`;
+    $("metrics").innerHTML = [["FREE", s.free], ["OCCUPIED", s.occupied], ["RESERVED", s.reserved], ["WALK-IN", s.walkin], ["FAULT", s.fault], ["FEES", "₹" + d.totalFee]]
+      .map(([k, v]) => `<div class="metric"><small>${k}</small><b>${v}</b></div>`).join("");
+    const bad = s.slots.filter(x => x.wrong).map(x => x.name);
+    $("warn").textContent = bad.length ? "⚠ Wrong parking at " + bad.join(", ") : s.mode !== "NORMAL" ? "⚠ " + s.mode : "";
+    $("warn").classList.toggle("hidden", !$("warn").textContent);
+    $("rows").innerHTML = d.visitors.slice().reverse().map(v => "<tr>" + [v.id, v.name, v.phone, v.vehicle, v.slot, v.type, v.state,
+      v.wrongSlot ? "NOW in " + v.wrongSlot : v.hadWrongPark ? "YES" : "-", v.minutes, "₹" + v.fee].map(c => `<td>${esc(c)}</td>`).join("") + "</tr>").join("");
+    $("log").innerHTML = d.events.slice().reverse().map(e => `<tr><td>${e.epoch ? new Date(e.epoch * 1000).toLocaleTimeString() : "+" + e.uptime + "s"}</td><td>${esc(e.type)}</td><td>${esc(e.text)}</td></tr>`).join("");
+  } catch (e) {
+    $("health").textContent = e.message;
+    if (e.code === 401) { $("login").classList.remove("hidden"); $("dash").classList.add("hidden"); return; }
+  }
+  timer = setTimeout(refresh, 1500);
+}
+$("login").onsubmit = async ev => {
+  ev.preventDefault();
+  auth = "Basic " + btoa($("user").value + ":" + $("pass").value);
+  try { await post("/api/admin/action", {action: "time", epoch: Math.floor(Date.now() / 1000)}, head()); } catch (e) {}
+  refresh();
+};
+document.querySelectorAll("[data-a]").forEach(b => b.onclick = async () => {
+  if (["clear", "openExit"].includes(b.dataset.a) && !confirm(b.textContent + "?")) return;
+  try { $("actMsg").textContent = (await post("/api/admin/action", {action: b.dataset.a}, head())).message; }
+  catch (e) { $("actMsg").textContent = e.message; }
+  refresh();
+});
+document.querySelectorAll("[data-d]").forEach(b => b.onclick = async () => {
+  const r = await fetch("/api/admin/" + b.dataset.d, {headers: head()});
+  if (!r.ok) { $("actMsg").textContent = "Download failed"; return; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(await r.blob()); a.download = "quadravolt_" + b.dataset.d; a.click();
+});
+</script></body></html>

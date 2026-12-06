@@ -1,0 +1,9 @@
+# Local credentials and build outputs
+secrets.h
+*.elf
+*.bin
+*.map
+build/
+.cache/
+.DS_Store
+Thumbs.db

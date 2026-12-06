@@ -1,9 +1,9 @@
 # Validation status and limitations
 
-## What the supplied source package claims
-The modular firmware README states that parking logic passed a PC simulation with 44 checks using fake hardware and that web pages were checked in a desktop browser with sample data. It also explicitly states the package was **not compiled with the ESP32 toolchain and not tested on a physical board**. The checklist marks Arduino IDE compilation as NOT CHECKED and hardware checks as pending.
+## Verification status stated in the supplied firmware README
+The firmware package states it was **not compiled with the ESP32 toolchain and not tested on a physical board**. It also notes that the Arduino IDE compilation checklist is NOT CHECKED and hardware checks are pending.
 
-This repository therefore makes no claim of a verified physical build or completed hardware trial count.
+No physical build validation or completed hardware trial count is claimed here.
 
 ## Before claiming expo-ready validation
 1. Compile with the intended ESP32 Arduino core and listed libraries.
@@ -17,7 +17,7 @@ This repository therefore makes no claim of a verified physical build or complet
 9. Test entry/exit interlocks, timeout and fault recovery.
 10. Conduct at least 10 repeatable physical trials and record actual outcomes and response times.
 
-Do not present simulation checks as physical trials.
+Only report results that were actually observed. Do not present simulated checks as physical trials.
 
 ## Limitations stated in supplied README
 - Disconnected IR sensor may read as free; disconnected-sensor detection is partial.
@@ -29,10 +29,10 @@ Do not present simulation checks as physical trials.
 - Power-off time is not billed; up to 60 seconds may be lost.
 - Pending bookings expire after restart.
 
-## Source-package inconsistencies
-- Servo pin mapping differs between `GPIO_REFERENCE.txt` and `config.h`; see HARDWARE_AND_PINOUT.md.
+## Source-package notes
+- Entry servo is GPIO26 and Exit servo is GPIO25, as confirmed by the team and matched by `config.h`, `gates.cpp` and `GPIO_REFERENCE.txt`.
 - Root `README.txt` describes an earlier visitor frontend and warns it was not integrated with firmware. The modular firmware README describes a later API and different pages.
-- Multiple firmware generations are retained in `firmware/archive/`. The team has confirmed that the modular `Quadravolt_Parking_Complete` package is the exact firmware folder used for the expo project. This confirms the folder identity, but does not change the package's own statement that it was not compiled with the ESP32 toolchain or tested on a physical board.
+- Multiple firmware generations are retained in `firmware/archive/`. The team has confirmed that the modular `Quadravolt_Parking_Complete` package is the exact firmware folder used for the expo project.
 
 ## Credentials
 Demo Wi-Fi/admin values in source and notes have been replaced with placeholders for this public-ready copy. Set private local credentials before running. Do not commit real passwords.

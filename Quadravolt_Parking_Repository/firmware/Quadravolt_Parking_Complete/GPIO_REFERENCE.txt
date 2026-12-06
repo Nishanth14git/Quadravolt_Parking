@@ -6,8 +6,8 @@ P4 IR OUT -> GPIO14
 Entry IR OUT -> GPIO32
 Exit IR OUT -> GPIO33
 Walk-in pushbutton -> GPIO4 and GND (INPUT_PULLUP)
-Entry servo signal -> GPIO25
-Exit servo signal -> GPIO26
+Entry servo signal -> GPIO26
+Exit servo signal -> GPIO25
 74HC595 DATA -> GPIO23
 74HC595 CLOCK -> GPIO18
 74HC595 LATCH -> GPIO19

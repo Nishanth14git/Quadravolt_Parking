@@ -1,6 +1,6 @@
 # Hardware and pin reference
 
-This table is transcribed from the supplied `config.h`; it is not proof of the physical wiring.
+This table is transcribed from the active modular firmware configuration and the team's confirmed servo wiring.
 
 | Function | ESP32 GPIO | Notes |
 |---|---:|---|
@@ -11,14 +11,11 @@ This table is transcribed from the supplied `config.h`; it is not proof of the p
 | Entry IR OUT | 32 | Verify output logic and voltage |
 | Exit IR OUT | 33 | Verify output logic and voltage |
 | Walk-in pushbutton | 4 | Button to GND; INPUT_PULLUP |
-| Entry servo signal | 26 | `config.h` value |
-| Exit servo signal | 25 | `config.h` value |
+| Entry servo signal | 26 | Confirmed by team; matches config.h |
+| Exit servo signal | 25 | Confirmed by team; matches config.h |
 | Buzzer driver input | 13 | Code expects transistor driver |
 | OLED SDA / SCL | 21 / 22 | I2C |
 | 74HC595 DATA / CLOCK / LATCH | 23 / 18 / 19 | Shift-register interface |
-
-## Important discrepancy
-`GPIO_REFERENCE.txt` says Entry servo GPIO25 / Exit GPIO26, but `config.h` and the comment in `gates.cpp` say Entry GPIO26 / Exit GPIO25. The active firmware definitions are in `config.h`; physically inspect the wires and verify before powering servos. Do not assume either mapping is physically correct.
 
 ## Electrical cautions
 - ESP32 GPIO is 3.3 V logic. Sensor OUT must never exceed 3.3 V.
